@@ -109,7 +109,7 @@ func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.thinkingDots = 0
 
 			m.messages = append(m.messages, m.senderStyle.Render("You: ")+v)
-			m.messages = append(m.messages, m.agentStyle.Render("BlackZetsu: ")+"Thinking...")
+			m.messages = append(m.messages, m.agentStyle.Render(agentName)+"Thinking...")
 			m.updateViewportContent()
 			m.textarea.Reset()
 			m.viewport.GotoBottom()
@@ -123,7 +123,7 @@ func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					)
 				default:
 					m.loading = false
-					m.messages[len(m.messages)-1] = m.agentStyle.Render("BlackZetsu: ") +
+					m.messages[len(m.messages)-1] = m.agentStyle.Render(agentName) +
 						fmt.Sprintf("Unknown command `%s`. Available: `/curl <domain>`, `/ping <domain>`, `/nslookup <domain>`, `/search QUERY`, `/read <url>`", cmdName)
 					m.updateViewportContent()
 					m.viewport.GotoBottom()
