@@ -19,6 +19,8 @@ const welcomeText = `
 	The truth is out there\nAgent Scully
 `
 
+const agentName = "Agent Scully: "
+
 // const welcomeText = "The truth is out there\nAgent Scully"
 
 func renderWelcomeArea(width, height int) string {
