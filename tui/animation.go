@@ -23,7 +23,7 @@ func (m Model) handleThinkingTickMsg() (tea.Model, tea.Cmd) {
 	dots := strings.Repeat(".", m.thinkingDots)
 
 	if len(m.messages) > 0 {
-		m.messages[len(m.messages)-1] = m.agentStyle.Render("BlackZetsu: ") + "Thinking" + dots
+		m.messages[len(m.messages)-1] = m.agentStyle.Render("Agent Scully: ") + "Thinking" + dots
 		m.updateViewportContent()
 	}
 	return m, thinkingTick()
