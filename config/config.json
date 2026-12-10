@@ -1,0 +1,16 @@
+{
+    "llm": {
+        "provider": "ollama",
+        "url": "http://localhost:11434/api/chat",
+        "model": "gemma4:e2b",
+        "stream": false,
+        "options": {
+            "temperature": 0.7,
+            "num_ctx": 8192,
+            "top_p": 0.9
+        }
+    },
+    "agent": {
+        "enable_web_search": false
+    }
+}
