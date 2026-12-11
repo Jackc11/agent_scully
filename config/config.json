@@ -1,5 +1,6 @@
 {
     "llm": {
+        "connection_timeout": 0,
         "provider": "ollama",
         "url": "http://localhost:11434/api/chat",
         "model": "gemma4:e2b",

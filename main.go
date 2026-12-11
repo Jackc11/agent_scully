@@ -22,7 +22,9 @@ func main() {
 		slog.Error("Failed to read config file", "error", err)
 		return
 	}
-	p := tea.NewProgram(tui.InitializeModel(config))
+	m := tui.InitializeModel(config)
+	p := tea.NewProgram(m)
+	m.SetProgram(p)
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "There's been an error: %v\n", err)
 		os.Exit(1)

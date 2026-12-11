@@ -105,7 +105,7 @@ func (m Model) renderScrollbar() string {
 	return strings.Join(lines, "\n")
 }
 
-func (m Model) handleScrollTickMsg() (tea.Model, tea.Cmd) {
+func (m *Model) handleScrollTickMsg() (tea.Model, tea.Cmd) {
 	if !m.selecting {
 		return m, nil
 	}
