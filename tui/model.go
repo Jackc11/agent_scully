@@ -3,13 +3,21 @@ package tui
 import (
 	"agent_scully/llmclient"
 	"agent_scully/utils"
+	"fmt"
 	"strings"
 
+	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
+
+type approvalReqMsg struct {
+	title   string
+	preview string
+	replyCh chan bool
+}
 
 type LLMResponseMsg struct {
 	text string
@@ -50,7 +58,9 @@ type Model struct {
 	lastMouseX        int
 	lastMouseY        int
 	copied            string
-	thinkingDots      int
+	spinner           spinner.Model
+	pendingApproval   *approvalReqMsg
+	program           *tea.Program
 }
 
 func InitializeModel(conf *utils.Config) Model {
@@ -73,6 +83,10 @@ func InitializeModel(conf *utils.Config) Model {
 	vp.KeyMap.Right.SetEnabled(false)
 	vp.MouseWheelEnabled = true
 
+	sp := spinner.New()
+	sp.Spinner = spinner.Dot
+	sp.Style = lipgloss.NewStyle().Foreground(lineBarColorLight)
+
 	return Model{
 		textarea:    ta,
 		messages:    []string{},
@@ -81,6 +95,7 @@ func InitializeModel(conf *utils.Config) Model {
 		agentStyle:  lipgloss.NewStyle().Foreground(lineBarColorLight).Bold(true),
 		err:         nil,
 		client:      llmclient.CreateLLMClient(conf),
+		spinner:     sp,
 	}
 }
 
@@ -104,8 +119,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleMouseReleaseMsg(msg)
 	case tea.KeyPressMsg:
 		return m.handleKeyPressMsg(msg)
-	case thinkingTickMsg:
-		return m.handleThinkingTickMsg()
+	case approvalReqMsg:
+		m.pendingApproval = &msg
+		// Replace "Thinking..." with the approval prompt inside the viewport
+		m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) +
+			fmt.Sprintf("Permission required: %s\n%s\nAllow? [y] Yes / [n] No", msg.title, msg.preview)
+		m.updateViewportContent()
+		m.viewport.GotoBottom()
+		return m, nil
+
+	case spinner.TickMsg:
+		if m.loading && m.pendingApproval == nil && len(m.messages) > 0 {
+			var spCmd tea.Cmd
+			m.spinner, spCmd = m.spinner.Update(msg)
+			m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) + m.spinner.View() + " Thinking..."
+			m.updateViewportContent()
+			return m, spCmd
+		}
+		return m, nil
 	case LLMResponseMsg:
 		m.loading = false
 		lastIdx := len(m.messages) - 1

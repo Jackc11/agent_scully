@@ -87,6 +87,24 @@ func (m *Model) handleMouseReleaseMsg(msg tea.MouseReleaseMsg) (tea.Model, tea.C
 }
 
 func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.pendingApproval != nil {
+		switch msg.String() {
+		case "y", "Y":
+			m.pendingApproval.replyCh <- true
+			m.pendingApproval = nil
+			m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) + m.spinner.View() + " Thinking..."
+			m.updateViewportContent()
+			return m, m.spinner.Tick
+		case "n", "N":
+			m.pendingApproval.replyCh <- false
+			m.pendingApproval = nil
+			m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) + m.spinner.View() + " Thinking..."
+			m.updateViewportContent()
+			return m, m.spinner.Tick
+		}
+		return m, nil // Block typing into the textarea while waiting for y/n
+	}
+
 	switch msg.String() {
 	case "ctrl+q":
 		return m, tea.Quit
@@ -100,13 +118,16 @@ func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.viewport.GotoBottom()
 		return m, nil
 	case "enter":
+		if m.loading {
+			return m, nil
+		}
+
 		v := strings.TrimSpace(m.textarea.Value())
 		if v != "" {
 			m.loading = true
-			m.thinkingDots = 0
 
 			m.messages = append(m.messages, m.senderStyle.Render("You: ")+v)
-			m.messages = append(m.messages, m.agentStyle.Render(AgentName)+"Thinking...")
+			m.messages = append(m.messages, m.agentStyle.Render(AgentName)+m.spinner.View()+" Thinking...")
 			m.updateViewportContent()
 			m.textarea.Reset()
 			m.viewport.GotoBottom()
@@ -116,7 +137,7 @@ func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				case "/clear":
 					return m, tea.Batch(
 						runToolCmd(cmdName, arg, m.viewport.Width(), m.client),
-						thinkingTick(),
+						m.spinner.Tick,
 					)
 				default:
 					m.loading = false
@@ -130,7 +151,7 @@ func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 			return m, tea.Batch(
 				askAgentCmd(m.client, v, m.viewport.Width()),
-				thinkingTick(),
+				m.spinner.Tick,
 			)
 		}
 		return m, nil
