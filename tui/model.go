@@ -63,7 +63,7 @@ type Model struct {
 	program           *tea.Program
 }
 
-func InitializeModel(conf *utils.Config) Model {
+func InitializeModel(conf *utils.Config) *Model {
 	ta := textarea.New()
 	ta.Placeholder = "Ask a question..."
 	ta.SetVirtualCursor(false)
@@ -85,9 +85,9 @@ func InitializeModel(conf *utils.Config) Model {
 
 	sp := spinner.New()
 	sp.Spinner = spinner.Dot
-	sp.Style = lipgloss.NewStyle().Foreground(lineBarColorLight)
+	sp.Style = stdColor
 
-	return Model{
+	return &Model{
 		textarea:    ta,
 		messages:    []string{},
 		viewport:    vp,
@@ -103,7 +103,7 @@ func (m Model) Init() tea.Cmd {
 	return textarea.Blink
 }
 
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var tiCmd, vpCmd tea.Cmd
 
 	switch msg := msg.(type) {
@@ -121,19 +121,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleKeyPressMsg(msg)
 	case approvalReqMsg:
 		m.pendingApproval = &msg
-		// Replace "Thinking..." with the approval prompt inside the viewport
 		m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) +
 			fmt.Sprintf("Permission required: %s\n%s\nAllow? [y] Yes / [n] No", msg.title, msg.preview)
 		m.updateViewportContent()
 		m.viewport.GotoBottom()
 		return m, nil
-
 	case spinner.TickMsg:
 		if m.loading && m.pendingApproval == nil && len(m.messages) > 0 {
 			var spCmd tea.Cmd
 			m.spinner, spCmd = m.spinner.Update(msg)
-			m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) + m.spinner.View() + " Thinking..."
-			m.updateViewportContent()
+			m.thinkingAnimation()
 			return m, spCmd
 		}
 		return m, nil
@@ -163,7 +160,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(tiCmd, vpCmd)
 }
 
-func (m Model) View() tea.View {
+func (m *Model) View() tea.View {
 	var viewportView string
 	if len(m.messages) == 0 {
 		viewportView = renderWelcomeArea(m.textarea.Width(), m.viewport.Height())
@@ -205,4 +202,38 @@ func (m *Model) updateViewportContent() {
 	content := lipgloss.NewStyle().Width(m.viewport.Width()).Render(strings.Join(m.messages, "\n\n"))
 	m.lines = strings.Split(content, "\n")
 	m.viewport.SetContent(content)
+}
+
+func (m *Model) SetProgram(p *tea.Program) {
+	m.program = p
+	m.client.OnApproval = func(title, preview string) bool {
+		if m.program == nil {
+			return false
+		}
+		replyCh := make(chan bool)
+		m.program.Send(approvalReqMsg{
+			title:   title,
+			preview: preview,
+			replyCh: replyCh,
+		})
+		return <-replyCh
+	}
+}
+
+func (m *Model) thinkingAnimation() {
+	m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) + m.spinner.View() + stdColor.Render("Thinking...")
+	m.updateViewportContent()
+}
+
+func (m *Model) renderUserMessage(text string) string {
+	userBoxStyle := lipgloss.NewStyle().
+		Padding(1, 1).
+		Background(userInputBgColorDark).
+		Border(lipgloss.ThickBorder(), false, false, false, true).
+		BorderForeground(lineBarColorDark).
+		BorderBackground(baseBgColorDark).
+		Width(m.viewport.Width() - 1)
+
+	content := whiteColor.Render(text)
+	return userBoxStyle.Render(content)
 }

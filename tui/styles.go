@@ -13,12 +13,16 @@ var (
 	lineBarColorDark  = lipgloss.Color("#00bcd4")
 	lineBarColorLight = lipgloss.Color("#88c0d0")
 
+	whiteColor           = lipgloss.NewStyle().Foreground(lipgloss.Color("#e5e9f0"))
+	userInputBgColorDark = lipgloss.Color("#25282c")
+
 	senderStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("5"))
 
 	textareaTextStyle = lipgloss.NewStyle().
 				Background(baseBgColorDark).
 				Foreground(lipgloss.Color("#ffffff"))
+	stdColor = lipgloss.NewStyle().Foreground(lipgloss.Color("#00bcd4"))
 )
 
 func applyTextareaStyles(ta *textarea.Model) {

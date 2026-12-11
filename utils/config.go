@@ -6,12 +6,13 @@ import (
 )
 
 type LLMConfig struct {
-	Provider string          `json:"provider"`
-	URL      string          `json:"url"`
-	APIToken string          `json:"api_token,omitempty"`
-	Model    string          `json:"model"`
-	Stream   bool            `json:"stream"`
-	Options  json.RawMessage `json:"options,omitempty"`
+	ConnectionTimeOut int             `json:"connection_timeout"`
+	Provider          string          `json:"provider"`
+	URL               string          `json:"url"`
+	APIToken          string          `json:"api_token,omitempty"`
+	Model             string          `json:"model"`
+	Stream            bool            `json:"stream"`
+	Options           json.RawMessage `json:"options,omitempty"`
 }
 
 type AgentConfig struct {

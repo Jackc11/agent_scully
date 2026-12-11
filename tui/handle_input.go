@@ -11,34 +11,13 @@ import (
 
 func runToolCmd(cmdName, target string, width int, c *llmclient.LLMClient) tea.Cmd {
 	return func() tea.Msg {
-		// if target == "" {
-		// 	res, _ := utils.RenderMarkdown(fmt.Sprintf("**Usage:** `%s <target>`", cmdName), width)
-		// 	return LLMResponseMsg{text: res}
-		// }
-
-		// var out string
-		// var err error
-
 		switch cmdName {
 		case "/clear":
 			c.ClearBuffer()
 			return LLMResponseMsg{text: "Prompt buffer is cleared", err: nil}
-			// case "/search":
-			// 	out, err = cmd.SearchWeb(target)
-			// 	if err != nil {
-			// 		out = fmt.Sprintf("Search error: %v", err)
-			// 	}
-			// case "/read":
-			// 	out, err = cmd.ReadWebpage(target)
-			// 	if err != nil {
-			// 		out = fmt.Sprintf("Read error: %v", err)
-			// 	}
 		}
 
-		// text, err := c.SendPrompt("Summarize this output. Include the numbered source markers and URLs from the output, and add a Sources section at the end:\n\n" + out)
-		// rendered, _ := utils.RenderMarkdown(text, width)
-		// return LLMResponseMsg{text: rendered, err: err}
-		return LLMResponseMsg{text: "", err: nil}
+		return LLMResponseMsg{text: "Command unknown", err: nil}
 	}
 }
 
@@ -86,25 +65,7 @@ func (m *Model) handleMouseReleaseMsg(msg tea.MouseReleaseMsg) (tea.Model, tea.C
 	return m, nil
 }
 
-func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.pendingApproval != nil {
-		switch msg.String() {
-		case "y", "Y":
-			m.pendingApproval.replyCh <- true
-			m.pendingApproval = nil
-			m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) + m.spinner.View() + " Thinking..."
-			m.updateViewportContent()
-			return m, m.spinner.Tick
-		case "n", "N":
-			m.pendingApproval.replyCh <- false
-			m.pendingApproval = nil
-			m.messages[len(m.messages)-1] = m.agentStyle.Render(AgentName) + m.spinner.View() + " Thinking..."
-			m.updateViewportContent()
-			return m, m.spinner.Tick
-		}
-		return m, nil // Block typing into the textarea while waiting for y/n
-	}
-
+func (m *Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "ctrl+q":
 		return m, tea.Quit
@@ -118,16 +79,37 @@ func (m Model) handleKeyPressMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.viewport.GotoBottom()
 		return m, nil
 	case "enter":
+		v := strings.TrimSpace(m.textarea.Value())
+
+		if m.pendingApproval != nil {
+			switch strings.ToLower(v) {
+			case "y":
+				m.pendingApproval.replyCh <- true
+				m.pendingApproval = nil
+				m.thinkingAnimation()
+				m.textarea.Reset()
+				m.viewport.GotoBottom()
+				return m, m.spinner.Tick
+			case "n":
+				m.pendingApproval.replyCh <- false
+				m.pendingApproval = nil
+				m.thinkingAnimation()
+				m.textarea.Reset()
+				m.viewport.GotoBottom()
+				return m, m.spinner.Tick
+			}
+			return m, nil
+		}
+
 		if m.loading {
 			return m, nil
 		}
 
-		v := strings.TrimSpace(m.textarea.Value())
 		if v != "" {
 			m.loading = true
 
-			m.messages = append(m.messages, m.senderStyle.Render("You: ")+v)
-			m.messages = append(m.messages, m.agentStyle.Render(AgentName)+m.spinner.View()+" Thinking...")
+			m.messages = append(m.messages, m.renderUserMessage(v))
+			m.messages = append(m.messages, m.agentStyle.Render(AgentName)+m.spinner.View()+stdColor.Render("Thinking..."))
 			m.updateViewportContent()
 			m.textarea.Reset()
 			m.viewport.GotoBottom()

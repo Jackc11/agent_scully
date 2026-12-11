@@ -16,8 +16,8 @@ const welcomeText = `
 ⠀⠀⠈⠻⣿⣿⣿⣿⣿⣿⣿⣿⡿⠋⠀⠀⠀⠀⠙⢿⣿⣿⣿⣿⣿⣿⣿⡿⠁⠀⠀
 ⠀⠀⠀⠀⠈⠛⠻⠿⠿⠿⠛⠉⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠿⠿⠿⠿⠛⠁⠀⠀⠀
                                     
-	The truth is out there
-	Agent Scully
+The truth is out there
+Agent Scully
 `
 
 func renderWelcomeArea(width, height int) string {
