@@ -23,7 +23,7 @@ func BuildRequestPayload(conf *utils.Config, messages []Message) ([]byte, error)
 	payload := map[string]any{
 		"model":    conf.LLM.Model,
 		"messages": messages,
-		"tools":    tools.DefaultTools,
+		"tools":    tools.ToolDefinitions,
 		"stream":   false,
 	}
 
@@ -38,9 +38,10 @@ type ChatResponse struct {
 }
 
 type toolArgs struct {
-	Filepath string `json:"filepath,omitempty"`
-	Content  string `json:"content,omitempty"`
-	Command  string `json:"command,omitempty"`
+	Filepath  string `json:"filepath,omitempty"`
+	Content   string `json:"content,omitempty"`
+	Command   string `json:"command,omitempty"`
+	WebSearch string `json:"websearch,omitempty"`
 }
 
 type ApprovalFunc func(title, preview string) bool
@@ -153,45 +154,47 @@ func ExtractAssistantMessage(rawResp []byte) (Message, error) {
 }
 
 func (c *LLMClient) executeTool(tc tools.ToolCall) string {
-	var args toolArgs
-	raw := tc.Function.Arguments
-
-	var unquoted string
-	if err := json.Unmarshal(raw, &unquoted); err == nil {
-		raw = []byte(unquoted)
-	}
-
-	if err := json.Unmarshal(raw, &args); err != nil {
-		return fmt.Sprintf("Error parsing arguments: %v", err)
-	}
+	args := tc.Function.ParsedArguments()
 
 	switch tc.Function.Name {
-	case "read_file":
-		data, err := tools.ReadFile(args.Filepath)
+	case "web_search":
+		query, _ := args["query"].(string)
+		out, err := tools.SearchWeb(query)
 		if err != nil {
-			return fmt.Sprintf("Error reading %s: %v", args.Filepath, err)
+			return fmt.Sprintf("Failed to search the web %v", err)
+		}
+		return out
+
+	case "read_file":
+		filepath, _ := args["filepath"].(string)
+		data, err := tools.ReadFile(filepath)
+		if err != nil {
+			return fmt.Sprintf("Error reading %s: %v", filepath, err)
 		}
 		return data
 
 	case "write_file":
+		filepath := args["filepath"].(string)
+		content := args["content"].(string)
 		if c.OnApproval != nil {
-			preview := fmt.Sprintf("File: %s\n\n%s", args.Filepath, args.Content)
+			preview := fmt.Sprintf("File: %s\n\n%s", filepath, content)
 			if !c.OnApproval("Write file", preview) {
-				return "Error: User denied permission to write " + args.Filepath
+				return "Error: User denied permission to write " + args["filepath"].(string)
 			}
 		}
-		if err := tools.WriteFile(args.Filepath, args.Content); err != nil {
-			return fmt.Sprintf("Error writing %s: %v", args.Filepath, err)
+		if err := tools.WriteFile(filepath, content); err != nil {
+			return fmt.Sprintf("Error writing %s: %v", filepath, err)
 		}
-		return fmt.Sprintf("Successfully wrote %s", args.Filepath)
+		return fmt.Sprintf("Successfully wrote %s", filepath)
 
 	case "run_shell":
+		command := args["command"].(string)
 		if c.OnApproval != nil {
-			if !c.OnApproval("Run shell command", args.Command) {
-				return "Error: User denied permission to run command: " + args.Command
+			if !c.OnApproval("Run shell command", command) {
+				return "Error: User denied permission to run command: " + command
 			}
 		}
-		out, err := tools.RunShell(args.Command)
+		out, err := tools.RunShell(command)
 		if err != nil {
 			return fmt.Sprintf("Command failed (%v):\n%s", err, out)
 		}
