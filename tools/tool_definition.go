@@ -1,6 +1,40 @@
 package tools
 
-var DefaultTools = []map[string]any{
+var ToolDefinitions = []map[string]any{
+	{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "web_search",
+			"description": "Search the web using DuckDuckGo for current events, facts, or URLs. Returns numbered sources with URLs that you must cite in your answer.",
+			"parameters": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"query": map[string]any{
+						"type":        "string",
+						"description": "The search query string.",
+					},
+				},
+				"required": []string{"query"},
+			},
+		},
+	},
+	{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "read_webpage",
+			"description": "Open a specific webpage URL and read the full text content inside it. Cite the returned URL when you use its information.",
+			"parameters": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"url": map[string]any{
+						"type":        "string",
+						"description": "The full http or https URL to read.",
+					},
+				},
+				"required": []string{"url"},
+			},
+		},
+	},
 	{
 		"type": "function",
 		"function": map[string]any{
